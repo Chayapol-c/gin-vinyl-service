@@ -3,6 +3,8 @@ package album
 import (
 	"net/http"
 
+	"gin-vinyl-service/app/response"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -30,7 +32,7 @@ func NewHandler() *Handler {
 }
 
 func (handler *Handler) GetAlbums(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, handler.store)
+	response.OK(c, handler.store)
 }
 
 func (handler *Handler) PostAlbums(c *gin.Context) {
@@ -41,7 +43,7 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 	}
 
 	handler.store = append(handler.store, newAlbum)
-	c.IndentedJSON(http.StatusCreated, newAlbum)
+	response.Created(c, newAlbum)
 }
 
 func (handler *Handler) GetAlbumByID(c *gin.Context) {
@@ -49,10 +51,10 @@ func (handler *Handler) GetAlbumByID(c *gin.Context) {
 
 	for _, a := range handler.store {
 		if a.ID == id {
-			c.IndentedJSON(http.StatusOK, a)
+			response.OK(c, a)
 			return
 		}
 	}
 
-	c.IndentedJSON(http.StatusNotFound, gin.H{"message": "album not found"})
+	response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
 }

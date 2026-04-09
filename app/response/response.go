@@ -25,10 +25,11 @@ type Meta struct {
 	TotalPages int `json:"total_pages,omitempty"`
 }
 
-func OK(c *gin.Context, data interface{}) {
+func OK(c *gin.Context, data interface{}, meta *Meta) {
 	c.JSON(http.StatusOK, Response{
 		Success: true,
 		Data:    data,
+		Meta:    meta,
 	})
 }
 

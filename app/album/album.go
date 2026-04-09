@@ -2,6 +2,7 @@ package album
 
 import (
 	"net/http"
+	"strconv"
 
 	"gin-vinyl-service/app/response"
 
@@ -32,7 +33,21 @@ func NewHandler() *Handler {
 }
 
 func (handler *Handler) GetAlbums(c *gin.Context) {
-	response.OK(c, handler.store)
+
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "20"))
+
+	if limit > 100 {
+		limit = 100
+	}
+
+	total := len(handler.store)
+
+	response.OK(c, handler.store, &response.Meta{
+		Page:    offset/limit + 1,
+		PerPage: limit,
+		Total:   total,
+	})
 }
 
 func (handler *Handler) PostAlbums(c *gin.Context) {
@@ -51,7 +66,7 @@ func (handler *Handler) GetAlbumByID(c *gin.Context) {
 
 	for _, a := range handler.store {
 		if a.ID == id {
-			response.OK(c, a)
+			response.OK(c, a, nil)
 			return
 		}
 	}

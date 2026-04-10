@@ -1,12 +1,14 @@
 package album
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
 	"gin-vinyl-service/app/response"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type Album struct {
@@ -16,60 +18,82 @@ type Album struct {
 	Price  float64 `json:"price"`
 }
 
-var albums = []Album{
-	{ID: "1", Title: "Blue Train", Artist: "John Coltrane", Price: 56.99},
-	{ID: "2", Title: "Jeru", Artist: "Gerry Mulligan", Price: 17.99},
-	{ID: "3", Title: "Sarah Vaughan and Clifford Brown", Artist: "Sarah Vaughan", Price: 39.99},
-}
-
 type Handler struct {
-	store []Album
+	db *gorm.DB
 }
 
-func NewHandler() *Handler {
+func NewHandler(db *gorm.DB) *Handler {
 	return &Handler{
-		store: albums,
+		db: db,
 	}
 }
 
 func (handler *Handler) GetAlbums(c *gin.Context) {
 
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "20"))
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 
 	if limit > 100 {
 		limit = 100
 	}
 
-	total := len(handler.store)
+	sortBy := c.DefaultQuery("sort", "title")
+	allowedSort := map[string]bool{"title": true, "artist": true, "price": true}
+	if !allowedSort[sortBy] {
+		sortBy = "title"
+	}
 
-	response.OK(c, handler.store, &response.Meta{
+	order := c.DefaultQuery("order", "desc")
+	if order != "asc" && order != "desc" {
+		order = "desc"
+	}
+
+	var total int64
+	handler.db.Model(&AlbumStorage{}).Count(&total)
+
+	albums := []AlbumStorage{}
+
+	if err := handler.db.Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
+		response.Fail(c, http.StatusInternalServerError, "ERROR", "failed to fetch albums")
+		return
+	}
+
+	response.OK(c, albums, &response.Meta{
 		Page:    offset/limit + 1,
 		PerPage: limit,
-		Total:   total,
+		Total:   int(total),
 	})
 }
 
 func (handler *Handler) PostAlbums(c *gin.Context) {
-	var newAlbum Album
+	var newAlbum AlbumStorage
 
-	if err := c.BindJSON(&newAlbum); err != nil {
+	if err := c.ShouldBindJSON(&newAlbum); err != nil {
+		response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", err.Error())
 		return
 	}
 
-	handler.store = append(handler.store, newAlbum)
+	if err := handler.db.Create(&newAlbum).Error; err != nil {
+		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot create")
+		return
+	}
+
 	response.Created(c, newAlbum)
 }
 
 func (handler *Handler) GetAlbumByID(c *gin.Context) {
 	id := c.Param("id")
 
-	for _, a := range handler.store {
-		if a.ID == id {
-			response.OK(c, a, nil)
+	var album AlbumStorage
+
+	if err := handler.db.Where("id = ?", id).First(&album).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
 			return
 		}
+		response.Fail(c, http.StatusInternalServerError, "ERROR", "database error")
+		return
 	}
 
-	response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
+	response.OK(c, album, nil)
 }

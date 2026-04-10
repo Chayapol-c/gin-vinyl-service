@@ -1,0 +1,50 @@
+package album
+
+import (
+	"context"
+	"fmt"
+
+	"gorm.io/gorm"
+)
+
+type GormAlbumRepository struct {
+	db *gorm.DB
+}
+
+type AlbumRepository interface {
+	GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error)
+	GetByID(ctx context.Context, id string) (*AlbumStorage, error)
+	Create(ctx context.Context, album *AlbumStorage) error
+}
+
+func NewAlbumRepo(db *gorm.DB) *GormAlbumRepository {
+	return &GormAlbumRepository{db}
+}
+
+func (r *GormAlbumRepository) GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error) {
+	var albums []AlbumStorage
+	var total int64
+
+	if err := r.db.WithContext(ctx).Model(&AlbumStorage{}).Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("count albums: %w", err)
+	}
+
+	if err := r.db.WithContext(ctx).Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
+		return nil, 0, fmt.Errorf("find albums: %w", err)
+	}
+
+	return albums, total, nil
+}
+
+func (r *GormAlbumRepository) GetByID(ctx context.Context, id string) (*AlbumStorage, error) {
+	var album AlbumStorage
+	err := r.db.WithContext(ctx).Where("id = ?", id).First(&album).Error
+	return &album, err
+}
+
+func (r *GormAlbumRepository) Create(ctx context.Context, album *AlbumStorage) error {
+	if err := r.db.WithContext(ctx).Create(&album).Error; err != nil {
+		return fmt.Errorf("create album: %w", err)
+	}
+	return nil
+}

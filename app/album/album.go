@@ -19,12 +19,12 @@ type Album struct {
 }
 
 type Handler struct {
-	db *gorm.DB
+	repo AlbumRepository
 }
 
-func NewHandler(db *gorm.DB) *Handler {
+func NewHandler(repo AlbumRepository) *Handler {
 	return &Handler{
-		db: db,
+		repo: repo,
 	}
 }
 
@@ -48,12 +48,11 @@ func (handler *Handler) GetAlbums(c *gin.Context) {
 		order = "desc"
 	}
 
-	var total int64
-	handler.db.Model(&AlbumStorage{}).Count(&total)
-
 	albums := []AlbumStorage{}
 
-	if err := handler.db.Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
+	albums, total, err := handler.repo.GetAll(c.Request.Context(), offset, limit, sortBy, order)
+
+	if err != nil {
 		response.Fail(c, http.StatusInternalServerError, "ERROR", "failed to fetch albums")
 		return
 	}
@@ -73,7 +72,7 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 		return
 	}
 
-	if err := handler.db.Create(&newAlbum).Error; err != nil {
+	if err := handler.repo.Create(c.Request.Context(), &newAlbum); err != nil {
 		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot create")
 		return
 	}
@@ -84,9 +83,9 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 func (handler *Handler) GetAlbumByID(c *gin.Context) {
 	id := c.Param("id")
 
-	var album AlbumStorage
+	album, err := handler.repo.GetByID(c.Request.Context(), id)
 
-	if err := handler.db.Where("id = ?", id).First(&album).Error; err != nil {
+	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
 			return

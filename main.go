@@ -15,7 +15,7 @@ func main() {
 	}
 	db.AutoMigrate(&album.AlbumStorage{})
 
-	albumHandler := album.NewHandler(db)
+	albumHandler := album.NewHandler(album.NewAlbumRepo(db))
 
 	router.GET("/albums", albumHandler.GetAlbums)
 	router.GET("/albums/:id", albumHandler.GetAlbumByID)

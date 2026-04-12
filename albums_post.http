@@ -1,0 +1,38 @@
+### Create New Album
+POST http://localhost:8080/albums
+Content-Type: application/json
+
+{
+  "id": "1",
+  "title": "Blue Train",
+  "artist": "John Coltrane",
+  "price": 56.99
+}
+
+###
+
+### Create Another Album
+POST http://localhost:8080/albums
+Content-Type: application/json
+
+{
+  "id": "2",
+  "title": "Jeru",
+  "artist": "Gerry Mulligan",
+  "price": 17.99
+}
+
+###
+
+### Create Album - third example
+POST http://localhost:8080/albums
+Content-Type: application/json
+
+{
+  "id": "3",
+  "title": "Sarah Vaughan and Clifford Brown",
+  "artist": "Sarah Vaughan",
+  "price": 39.99
+}
+
+###

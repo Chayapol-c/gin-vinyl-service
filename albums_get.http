@@ -1,0 +1,14 @@
+### Get All Albums (default: limit=20, offset=0, sort=title, order=desc)
+GET http://localhost:8080/albums
+
+###
+
+### Get All Albums with custom query parameters
+GET http://localhost:8080/albums?limit=10&offset=0&sort=artist&order=asc
+
+###
+
+### Get All Albums - sort by price descending
+GET http://localhost:8080/albums?limit=50&offset=0&sort=price&order=desc
+
+###

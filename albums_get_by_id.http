@@ -1,0 +1,14 @@
+### Get Album By ID - existing album
+GET http://localhost:8080/albums/1
+
+###
+
+### Get Album By ID - another example
+GET http://localhost:8080/albums/2
+
+###
+
+### Get Album By ID - non-existing album (should return 404)
+GET http://localhost:8080/albums/999
+
+###

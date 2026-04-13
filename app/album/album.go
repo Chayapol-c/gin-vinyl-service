@@ -8,6 +8,7 @@ import (
 
 	apperr "gin-vinyl-service/app/errors"
 	"gin-vinyl-service/app/response"
+	"gin-vinyl-service/app/sanitize"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -78,6 +79,9 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 		return
 	}
 
+	newAlbum.Title = sanitize.String(newAlbum.Title)
+	newAlbum.Artist = sanitize.String(newAlbum.Artist)
+
 	if err := handler.repo.Create(c.Request.Context(), &newAlbum); err != nil {
 		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "cannot create", err))
 		return
@@ -120,6 +124,9 @@ func (h *Handler) UpdateAlbum(c *gin.Context) {
 		c.Error(apperr.NewAppError(http.StatusBadRequest, "BAD_REQUEST", "", err))
 		return
 	}
+
+	newAlbum.Title = sanitize.String(newAlbum.Title)
+	newAlbum.Artist = sanitize.String(newAlbum.Artist)
 
 	if err := h.repo.UpdateByID(c.Request.Context(), c.Param("id"), &newAlbum); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

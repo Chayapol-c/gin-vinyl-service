@@ -130,6 +130,26 @@ func TestPostAlbums(t *testing.T) {
 		assert.Contains(t, w.Body.String(), `"price":10`)
 	})
 
+	t.Run("sanitize input - trim and escape HTML", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(a *AlbumStorage) bool {
+			return a.Title == "Clean Title" &&
+				a.Artist == "&lt;script&gt; alert(1)&lt;/script&gt;"
+		})).Return(nil)
+
+		body, _ := json.Marshal(AlbumStorage{
+			ID:     "1",
+			Title:  "   Clean Title  ",
+			Artist: "<script> alert(1)</script>",
+			Price:  10.00,
+		})
+
+		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
+
+		mockRepo.AssertExpectations(t)
+		assert.Equal(t, http.StatusCreated, w.Code)
+	})
+
 	t.Run("bad request - empty body", func(t *testing.T) {
 		w := doAlbumRequest(http.MethodPost, "/albums", strings.NewReader("{}"), new(MockAlbumRepo))
 
@@ -169,6 +189,26 @@ func TestUpdateAlbums(t *testing.T) {
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.AnythingOfType("*album.AlbumStorage")).Return(nil)
 
 		body, _ := json.Marshal(mockAlbum)
+
+		w := doAlbumRequest(http.MethodPut, "/albums/1", bytes.NewReader(body), mockRepo)
+
+		mockRepo.AssertExpectations(t)
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+
+	t.Run("sanitize input - trim and escape HTML", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("UpdateByID", mock.Anything, "1", mock.MatchedBy(func(a *AlbumStorage) bool {
+			return a.Title == "Clean Title" &&
+				a.Artist == "&lt;script&gt; alert(1)&lt;/script&gt;"
+		})).Return(nil)
+
+		body, _ := json.Marshal(AlbumStorage{
+			ID:     "1",
+			Title:  "   Clean Title  ",
+			Artist: "<script> alert(1)</script>",
+			Price:  10.00,
+		})
 
 		w := doAlbumRequest(http.MethodPut, "/albums/1", bytes.NewReader(body), mockRepo)
 

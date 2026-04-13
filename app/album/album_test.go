@@ -1,7 +1,9 @@
 package album
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -94,4 +96,70 @@ func TestGetAlbumById(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
+}
+
+func TestPostAlbums(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("success", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(a *AlbumStorage) bool {
+			return a.ID == "1" && a.Title == "title" && a.Artist == "artist" && a.Price == 10.00
+		})).Return(nil)
+
+		body, _ := json.Marshal(AlbumStorage{
+			ID: "1", Title: "title", Artist: "artist", Price: 10.00,
+		})
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/albums", bytes.NewReader(body))
+
+		handler := NewHandler(mockRepo)
+		handler.PostAlbums(c)
+
+		mockRepo.AssertExpectations(t)
+		assert.Equal(t, http.StatusCreated, w.Code)
+		assert.Contains(t, w.Body.String(), `"title":"title"`)
+		assert.Contains(t, w.Body.String(), `"artist":"artist"`)
+		assert.Contains(t, w.Body.String(), `"price":10`)
+	})
+
+	t.Run("bad request - empty body", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/albums", strings.NewReader("{}"))
+
+		handler := NewHandler(new(MockAlbumRepo))
+		handler.PostAlbums(c)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "BAD_REQUEST")
+	})
+
+	t.Run("bad request - invalid json", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/albums", strings.NewReader("not json"))
+
+		handler := NewHandler(new(MockAlbumRepo))
+		handler.PostAlbums(c)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("internal error", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("Create", mock.Anything, mock.Anything).Return(errors.New("db error"))
+
+		body, _ := json.Marshal(AlbumStorage{ID: "1", Title: "t", Artist: "a", Price: 1.0})
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/albums", bytes.NewReader(body))
+
+		handler := NewHandler(mockRepo)
+		handler.PostAlbums(c)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		mockRepo.AssertExpectations(t)
+	})
 }

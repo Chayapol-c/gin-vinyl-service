@@ -2,21 +2,16 @@ package album
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
 	"gin-vinyl-service/app/response"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"gorm.io/gorm"
 )
-
-type Album struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	Artist string  `json:"artist"`
-	Price  float64 `json:"price"`
-}
 
 type Handler struct {
 	repo AlbumRepository
@@ -68,6 +63,16 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 	var newAlbum AlbumStorage
 
 	if err := c.ShouldBindJSON(&newAlbum); err != nil {
+		var ve validator.ValidationErrors
+		if errors.As(err, &ve) {
+			var em string
+			for _, fe := range ve {
+				em += fmt.Sprintf("%v %v %v", fe.Field(), fe.Tag(), fe.Error())
+			}
+
+			response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", em)
+			return
+		}
 		response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", err.Error())
 		return
 	}

@@ -20,6 +20,7 @@ func main() {
 	router.GET("/albums", albumHandler.GetAlbums)
 	router.GET("/albums/:id", albumHandler.GetAlbumByID)
 	router.POST("/albums", albumHandler.PostAlbums)
+	router.PUT("/albums/:id", albumHandler.UpdateAlbum)
 
 	router.Run("localhost:8080")
 }

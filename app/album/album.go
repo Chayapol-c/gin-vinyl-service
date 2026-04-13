@@ -101,3 +101,34 @@ func (handler *Handler) GetAlbumByID(c *gin.Context) {
 
 	response.OK(c, album, nil)
 }
+
+func (h *Handler) UpdateAlbum(c *gin.Context) {
+	var newAlbum AlbumStorage
+
+	if err := c.ShouldBindJSON(&newAlbum); err != nil {
+		var ve validator.ValidationErrors
+		if errors.As(err, &ve) {
+			var em string
+			for _, fe := range ve {
+				em += fmt.Sprintf("%v %v %v", fe.Field(), fe.Tag(), fe.Error())
+			}
+
+			response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", em)
+			return
+		}
+		response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", err.Error())
+		return
+	}
+
+	if err := h.repo.UpdateByID(c.Request.Context(), c.Param("id"), &newAlbum); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
+			return
+		}
+
+		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot update")
+		return
+	}
+
+	response.OK(c, newAlbum, nil)
+}

@@ -15,6 +15,7 @@ type AlbumRepository interface {
 	GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error)
 	GetByID(ctx context.Context, id string) (*AlbumStorage, error)
 	Create(ctx context.Context, album *AlbumStorage) error
+	UpdateByID(ctx context.Context, id string, album *AlbumStorage) error
 }
 
 func NewAlbumRepo(db *gorm.DB) *GormAlbumRepository {
@@ -45,6 +46,18 @@ func (r *GormAlbumRepository) GetByID(ctx context.Context, id string) (*AlbumSto
 func (r *GormAlbumRepository) Create(ctx context.Context, album *AlbumStorage) error {
 	if err := r.db.WithContext(ctx).Create(&album).Error; err != nil {
 		return fmt.Errorf("create album: %w", err)
+	}
+	return nil
+}
+
+func (r *GormAlbumRepository) UpdateByID(ctx context.Context, id string, album *AlbumStorage) error {
+
+	result := r.db.WithContext(ctx).Where("id = ?", id).Updates(album)
+	if result.Error != nil {
+		return fmt.Errorf("update album: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
 	}
 	return nil
 }

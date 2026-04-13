@@ -247,3 +247,23 @@ func TestUpdateAlbums(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 }
+
+func TestDeleteAlbumById(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("success", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("DeleteByID", mock.Anything, "1").Return(nil)
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodDelete, "/albums/1", nil)
+		c.Params = gin.Params{{Key: "id", Value: "1"}}
+
+		handler := NewHandler(mockRepo)
+		handler.DeleteAlbum(c)
+
+		mockRepo.AssertExpectations(t)
+		assert.Equal(t, http.StatusNoContent, w.Code)
+	})
+}

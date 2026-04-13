@@ -40,6 +40,10 @@ func Created(c *gin.Context, data interface{}) {
 	})
 }
 
+func NoContent(c *gin.Context) {
+	c.JSON(http.StatusNoContent, Response{})
+}
+
 func Fail(c *gin.Context, status int, code, message string) {
 	c.JSON(status, Response{
 		Success: false,

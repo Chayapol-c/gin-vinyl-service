@@ -132,3 +132,12 @@ func (h *Handler) UpdateAlbum(c *gin.Context) {
 
 	response.OK(c, newAlbum, nil)
 }
+
+func (h *Handler) DeleteAlbum(c *gin.Context) {
+	if err := h.repo.DeleteByID(c.Request.Context(), c.Param("id")); err != nil {
+		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot delete")
+		return
+	}
+
+	response.NoContent(c)
+}

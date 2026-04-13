@@ -21,6 +21,7 @@ func main() {
 	router.GET("/albums/:id", albumHandler.GetAlbumByID)
 	router.POST("/albums", albumHandler.PostAlbums)
 	router.PUT("/albums/:id", albumHandler.UpdateAlbum)
+	router.DELETE("/albums/:id", albumHandler.DeleteAlbum)
 
 	router.Run("localhost:8080")
 }

@@ -2,8 +2,10 @@ package main
 
 import (
 	"gin-vinyl-service/app/album"
+	"gin-vinyl-service/app/auth"
 	"gin-vinyl-service/database"
 	"gin-vinyl-service/middleware"
+	"os"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,9 +17,18 @@ func main() {
 	if err != nil {
 		panic("failed to connect database: " + err.Error())
 	}
+	db.AutoMigrate(&auth.User{})
 	db.AutoMigrate(&album.AlbumStorage{})
 
-	album.RegisterRoutes(router, db)
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "dev-secret-change-in-production"
+	}
+
+	auth.RegisterRoutes(router, db, jwtSecret)
+
+	authHandler := auth.NewHandler(auth.NewUserRepo(db), auth.NewService(jwtSecret))
+	album.RegisterRoutes(router, db, authHandler)
 
 	router.Run("localhost:8080")
 }

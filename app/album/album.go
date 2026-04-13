@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	apperr "gin-vinyl-service/app/errors"
 	"gin-vinyl-service/app/response"
 
 	"github.com/gin-gonic/gin"
@@ -48,7 +49,7 @@ func (handler *Handler) GetAlbums(c *gin.Context) {
 	albums, total, err := handler.repo.GetAll(c.Request.Context(), offset, limit, sortBy, order)
 
 	if err != nil {
-		response.Fail(c, http.StatusInternalServerError, "ERROR", "failed to fetch albums")
+		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "failed to fetch albums", err))
 		return
 	}
 
@@ -70,15 +71,15 @@ func (handler *Handler) PostAlbums(c *gin.Context) {
 				em += fmt.Sprintf("%v %v %v", fe.Field(), fe.Tag(), fe.Error())
 			}
 
-			response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", em)
+			c.Error(apperr.NewAppError(http.StatusBadRequest, "BAD_REQUEST", em, err))
 			return
 		}
-		response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", err.Error())
+		c.Error(apperr.NewAppError(http.StatusBadRequest, "BAD_REQUEST", "", err))
 		return
 	}
 
 	if err := handler.repo.Create(c.Request.Context(), &newAlbum); err != nil {
-		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot create")
+		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "cannot create", err))
 		return
 	}
 
@@ -92,10 +93,10 @@ func (handler *Handler) GetAlbumByID(c *gin.Context) {
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
+			c.Error(apperr.NewAppError(http.StatusNotFound, "NOT_FOUND", "album not found", err))
 			return
 		}
-		response.Fail(c, http.StatusInternalServerError, "ERROR", "database error")
+		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "database error", err))
 		return
 	}
 
@@ -113,20 +114,20 @@ func (h *Handler) UpdateAlbum(c *gin.Context) {
 				em += fmt.Sprintf("%v %v %v", fe.Field(), fe.Tag(), fe.Error())
 			}
 
-			response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", em)
+			c.Error(apperr.NewAppError(http.StatusBadRequest, "BAD_REQUEST", em, err))
 			return
 		}
-		response.Fail(c, http.StatusBadRequest, "BAD_REQUEST", err.Error())
+		c.Error(apperr.NewAppError(http.StatusBadRequest, "BAD_REQUEST", "", err))
 		return
 	}
 
 	if err := h.repo.UpdateByID(c.Request.Context(), c.Param("id"), &newAlbum); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			response.Fail(c, http.StatusNotFound, "NOT_FOUND", "album not found")
+			c.Error(apperr.NewAppError(http.StatusNotFound, "NOT_FOUND", "album not found", err))
 			return
 		}
 
-		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot update")
+		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "cannot update", err))
 		return
 	}
 
@@ -135,7 +136,7 @@ func (h *Handler) UpdateAlbum(c *gin.Context) {
 
 func (h *Handler) DeleteAlbum(c *gin.Context) {
 	if err := h.repo.DeleteByID(c.Request.Context(), c.Param("id")); err != nil {
-		response.Fail(c, http.StatusInternalServerError, "ERROR", "cannot delete")
+		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "cannot delete", err))
 		return
 	}
 

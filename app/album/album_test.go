@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"gin-vinyl-service/middleware"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,14 +47,26 @@ func (m *MockAlbumRepo) DeleteByID(ctx context.Context, id string) error {
 	return args.Error(0)
 }
 
-func setupTextContext(method, path string) (*httptest.ResponseRecorder, *gin.Context) {
+func setupTestEngine() (*httptest.ResponseRecorder, *gin.Engine) {
 	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest(method, path, nil)
-	if id := path[strings.LastIndex(path, "/")+1:]; id != "" {
-		c.Params = gin.Params{{Key: "id", Value: id}}
+	engine := gin.New()
+	engine.Use(middleware.ErrorHandler())
+	return w, engine
+}
+
+func doAlbumRequest(method, path string, body io.Reader, repo AlbumRepository) *httptest.ResponseRecorder {
+	w, engine := setupTestEngine()
+	handler := NewHandler(repo)
+	albums := engine.Group("/albums")
+	{
+		albums.GET("", handler.GetAlbums)
+		albums.GET("/:id", handler.GetAlbumByID)
+		albums.POST("", handler.PostAlbums)
+		albums.PUT("/:id", handler.UpdateAlbum)
+		albums.DELETE("/:id", handler.DeleteAlbum)
 	}
-	return w, c
+	engine.ServeHTTP(w, httptest.NewRequest(method, path, body))
+	return w
 }
 
 func TestGetAlbumById(t *testing.T) {
@@ -68,14 +82,7 @@ func TestGetAlbumById(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("GetByID", mock.Anything, "123").Return(mockAlbum, nil)
 
-		w, c := setupTextContext(http.MethodGet, "/albums/123")
-		handler := NewHandler(mockRepo)
-
-		handler.GetAlbumByID(c)
-
-		if w.Result().StatusCode != 200 {
-			t.Errorf("expect http status 200 but actual %d\n", w.Result().StatusCode)
-		}
+		w := doAlbumRequest(http.MethodGet, "/albums/123", nil, mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -86,10 +93,7 @@ func TestGetAlbumById(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("GetByID", mock.Anything, "123").Return(&AlbumStorage{}, gorm.ErrRecordNotFound)
 
-		w, c := setupTextContext(http.MethodGet, "/albums/123")
-		handler := NewHandler(mockRepo)
-
-		handler.GetAlbumByID(c)
+		w := doAlbumRequest(http.MethodGet, "/albums/123", nil, mockRepo)
 
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
@@ -98,10 +102,7 @@ func TestGetAlbumById(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("GetByID", mock.Anything, "123").Return(&AlbumStorage{}, errors.New("error"))
 
-		w, c := setupTextContext(http.MethodGet, "/albums/123")
-		handler := NewHandler(mockRepo)
-
-		handler.GetAlbumByID(c)
+		w := doAlbumRequest(http.MethodGet, "/albums/123", nil, mockRepo)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
@@ -120,12 +121,7 @@ func TestPostAlbums(t *testing.T) {
 		body, _ := json.Marshal(AlbumStorage{
 			ID: "1", Title: "title", Artist: "artist", Price: 10.00,
 		})
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPost, "/albums", bytes.NewReader(body))
-
-		handler := NewHandler(mockRepo)
-		handler.PostAlbums(c)
+		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusCreated, w.Code)
@@ -135,24 +131,14 @@ func TestPostAlbums(t *testing.T) {
 	})
 
 	t.Run("bad request - empty body", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPost, "/albums", strings.NewReader("{}"))
-
-		handler := NewHandler(new(MockAlbumRepo))
-		handler.PostAlbums(c)
+		w := doAlbumRequest(http.MethodPost, "/albums", strings.NewReader("{}"), new(MockAlbumRepo))
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "BAD_REQUEST")
 	})
 
 	t.Run("bad request - invalid json", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPost, "/albums", strings.NewReader("not json"))
-
-		handler := NewHandler(new(MockAlbumRepo))
-		handler.PostAlbums(c)
+		w := doAlbumRequest(http.MethodPost, "/albums", strings.NewReader("not json"), new(MockAlbumRepo))
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
@@ -162,12 +148,7 @@ func TestPostAlbums(t *testing.T) {
 		mockRepo.On("Create", mock.Anything, mock.Anything).Return(errors.New("db error"))
 
 		body, _ := json.Marshal(AlbumStorage{ID: "1", Title: "t", Artist: "a", Price: 1.0})
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPost, "/albums", bytes.NewReader(body))
-
-		handler := NewHandler(mockRepo)
-		handler.PostAlbums(c)
+		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		mockRepo.AssertExpectations(t)
@@ -188,13 +169,8 @@ func TestUpdateAlbums(t *testing.T) {
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.AnythingOfType("*album.AlbumStorage")).Return(nil)
 
 		body, _ := json.Marshal(mockAlbum)
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPut, "/albums/1", bytes.NewReader(body))
-		c.Params = gin.Params{{Key: "id", Value: "1"}}
 
-		handler := NewHandler(mockRepo)
-		handler.UpdateAlbum(c)
+		w := doAlbumRequest(http.MethodPut, "/albums/1", bytes.NewReader(body), mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -211,38 +187,22 @@ func TestUpdateAlbums(t *testing.T) {
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.AnythingOfType("*album.AlbumStorage")).Return(gorm.ErrRecordNotFound)
 
 		body, _ := json.Marshal(mockAlbum)
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPut, "/albums/1", bytes.NewReader(body))
-		c.Params = gin.Params{{Key: "id", Value: "1"}}
 
-		handler := NewHandler(mockRepo)
-		handler.UpdateAlbum(c)
+		w := doAlbumRequest(http.MethodPut, "/albums/1", bytes.NewReader(body), mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusNotFound, w.Code)
 	})
 
 	t.Run("bad request - empty body", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPut, "/albums/1", strings.NewReader("{}"))
-
-		handler := NewHandler(new(MockAlbumRepo))
-		handler.PostAlbums(c)
+		w := doAlbumRequest(http.MethodPut, "/albums/1", strings.NewReader("{}"), new(MockAlbumRepo))
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "BAD_REQUEST")
 	})
 
 	t.Run("bad request - invalid json", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodPut, "/albums/1", strings.NewReader("not json"))
-		c.Params = gin.Params{{Key: "id", Value: "1"}}
-
-		handler := NewHandler(new(MockAlbumRepo))
-		handler.UpdateAlbum(c)
+		w := doAlbumRequest(http.MethodPut, "/albums/1", strings.NewReader("not json"), new(MockAlbumRepo))
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
@@ -255,13 +215,7 @@ func TestDeleteAlbumById(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("DeleteByID", mock.Anything, "1").Return(nil)
 
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest(http.MethodDelete, "/albums/1", nil)
-		c.Params = gin.Params{{Key: "id", Value: "1"}}
-
-		handler := NewHandler(mockRepo)
-		handler.DeleteAlbum(c)
+		w := doAlbumRequest(http.MethodDelete, "/albums/1", nil, mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusNoContent, w.Code)

@@ -15,13 +15,7 @@ func main() {
 	}
 	db.AutoMigrate(&album.AlbumStorage{})
 
-	albumHandler := album.NewHandler(album.NewAlbumRepo(db))
-
-	router.GET("/albums", albumHandler.GetAlbums)
-	router.GET("/albums/:id", albumHandler.GetAlbumByID)
-	router.POST("/albums", albumHandler.PostAlbums)
-	router.PUT("/albums/:id", albumHandler.UpdateAlbum)
-	router.DELETE("/albums/:id", albumHandler.DeleteAlbum)
+	album.RegisterRoutes(router, db)
 
 	router.Run("localhost:8080")
 }

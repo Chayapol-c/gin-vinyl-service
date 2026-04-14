@@ -17,8 +17,6 @@ func main() {
 	if err != nil {
 		panic("failed to connect database: " + err.Error())
 	}
-	db.AutoMigrate(&auth.User{})
-	db.AutoMigrate(&album.AlbumStorage{})
 
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {

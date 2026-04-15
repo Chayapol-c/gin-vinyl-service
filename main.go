@@ -13,6 +13,8 @@ import (
 func main() {
 	router := gin.Default()
 	router.Use(middleware.CORS())
+	rps, burst := middleware.GetRateLimitFromEnv()
+	router.Use(middleware.RateLimiter(rps, burst))
 	router.Use(middleware.ErrorHandler())
 	db, err := database.InitDB()
 	if err != nil {

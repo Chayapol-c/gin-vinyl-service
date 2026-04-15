@@ -12,6 +12,7 @@ import (
 
 func main() {
 	router := gin.Default()
+	router.Use(middleware.CORS())
 	router.Use(middleware.ErrorHandler())
 	db, err := database.InitDB()
 	if err != nil {

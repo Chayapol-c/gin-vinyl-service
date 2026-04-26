@@ -75,10 +75,13 @@ func TestGetAlbumById(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		mockAlbum := &AlbumStorage{
-			ID:     "1",
-			Title:  "title",
-			Artist: "artist",
-			Price:  10.00,
+			ID:    "1",
+			Title: "title",
+			Artist: ArtistStorage{
+				ID:   "11",
+				Name: "artist 1",
+			},
+			Price: 10.00,
 		}
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("GetByID", mock.Anything, "123").Return(mockAlbum, nil)
@@ -116,18 +119,21 @@ func TestPostAlbums(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(a *AlbumStorage) bool {
-			return a.ID == "1" && a.Title == "title" && a.Artist == "artist" && a.Price == 10.00
+			return a.ID == "1" && a.Title == "title" && a.ArtistID == "11" && a.Price == 10.00
 		})).Return(nil)
 
 		body, _ := json.Marshal(AlbumStorage{
-			ID: "1", Title: "title", Artist: "artist", Price: 10.00,
+			ID: "1", Title: "title", ArtistID: "11", Artist: ArtistStorage{
+				ID:   "11",
+				Name: "artist",
+			}, Price: 10.00,
 		})
 		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
 
 		mockRepo.AssertExpectations(t)
 		assert.Equal(t, http.StatusCreated, w.Code)
 		assert.Contains(t, w.Body.String(), `"title":"title"`)
-		assert.Contains(t, w.Body.String(), `"artist":"artist"`)
+		assert.Contains(t, w.Body.String(), `"artist_id":"11"`)
 		assert.Contains(t, w.Body.String(), `"price":10`)
 	})
 
@@ -135,14 +141,19 @@ func TestPostAlbums(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(a *AlbumStorage) bool {
 			return a.Title == "Clean Title" &&
-				a.Artist == "&lt;script&gt; alert(1)&lt;/script&gt;"
+				a.ArtistID == "1"
+
 		})).Return(nil)
 
 		body, _ := json.Marshal(AlbumStorage{
-			ID:     "1",
-			Title:  "   Clean Title  ",
-			Artist: "<script> alert(1)</script>",
-			Price:  10.00,
+			ID:       "1",
+			Title:    "   Clean Title  ",
+			ArtistID: "1",
+			Artist: ArtistStorage{
+				ID:   "1",
+				Name: "<script> alert(1)</script>",
+			},
+			Price: 10.00,
 		})
 
 		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
@@ -168,7 +179,10 @@ func TestPostAlbums(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("Create", mock.Anything, mock.Anything).Return(errors.New("db error"))
 
-		body, _ := json.Marshal(AlbumStorage{ID: "1", Title: "t", Artist: "a", Price: 1.0})
+		body, _ := json.Marshal(AlbumStorage{ID: "1", Title: "t", ArtistID: "11", Artist: ArtistStorage{
+			ID:   "11",
+			Name: "artist",
+		}, Price: 1.0})
 		w := doAlbumRequest(http.MethodPost, "/albums", bytes.NewReader(body), mockRepo)
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
@@ -181,10 +195,14 @@ func TestUpdateAlbums(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		mockAlbum := &AlbumStorage{
-			ID:     "1",
-			Title:  "update title",
-			Artist: "artist",
-			Price:  10.00,
+			ID:       "1",
+			Title:    "update title",
+			ArtistID: "11",
+			Artist: ArtistStorage{
+				ID:   "11",
+				Name: "artist",
+			},
+			Price: 10.00,
 		}
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.AnythingOfType("*album.AlbumStorage")).Return(nil)
@@ -201,14 +219,18 @@ func TestUpdateAlbums(t *testing.T) {
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.MatchedBy(func(a *AlbumStorage) bool {
 			return a.Title == "Clean Title" &&
-				a.Artist == "&lt;script&gt; alert(1)&lt;/script&gt;"
+				a.ArtistID == "11"
 		})).Return(nil)
 
 		body, _ := json.Marshal(AlbumStorage{
-			ID:     "1",
-			Title:  "   Clean Title  ",
-			Artist: "<script> alert(1)</script>",
-			Price:  10.00,
+			ID:       "1",
+			Title:    "   Clean Title  ",
+			ArtistID: "11",
+			Artist: ArtistStorage{
+				ID:   "11",
+				Name: "&lt;script&gt; alert(1)&lt;/script&gt;",
+			},
+			Price: 10.00,
 		})
 
 		w := doAlbumRequest(http.MethodPut, "/albums/1", bytes.NewReader(body), mockRepo)
@@ -219,10 +241,14 @@ func TestUpdateAlbums(t *testing.T) {
 
 	t.Run("not found", func(t *testing.T) {
 		mockAlbum := &AlbumStorage{
-			ID:     "1",
-			Title:  "update title",
-			Artist: "artist",
-			Price:  10.00,
+			ID:       "1",
+			Title:    "update title",
+			ArtistID: "11",
+			Artist: ArtistStorage{
+				ID:   "11",
+				Name: "artist",
+			},
+			Price: 10.00,
 		}
 		mockRepo := new(MockAlbumRepo)
 		mockRepo.On("UpdateByID", mock.Anything, "1", mock.AnythingOfType("*album.AlbumStorage")).Return(gorm.ErrRecordNotFound)

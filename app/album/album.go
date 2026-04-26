@@ -34,7 +34,7 @@ func (handler *Handler) GetAlbums(c *gin.Context) {
 	}
 
 	sortBy := c.DefaultQuery("sort", "title")
-	allowedSort := map[string]bool{"title": true, "artist": true, "price": true}
+	allowedSort := map[string]bool{"title": true, "artist_id": true, "price": true}
 	if !allowedSort[sortBy] {
 		sortBy = "title"
 	}

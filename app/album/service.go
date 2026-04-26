@@ -20,7 +20,6 @@ type service struct {
 // Create implements [AlbumService].
 func (s *service) Create(ctx context.Context, album *AlbumStorage) error {
 	album.Title = sanitize.String(album.Title)
-	album.Artist = sanitize.String(album.Artist)
 
 	return s.repo.Create(ctx, album)
 }
@@ -43,7 +42,6 @@ func (s *service) FindByID(ctx context.Context, id string) (*AlbumStorage, error
 // Update implements [AlbumService].
 func (s *service) Update(ctx context.Context, id string, album *AlbumStorage) error {
 	album.Title = sanitize.String(album.Title)
-	album.Artist = sanitize.String(album.Artist)
 
 	return s.repo.UpdateByID(ctx, id, album)
 }

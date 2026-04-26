@@ -27,11 +27,11 @@ func (r *GormAlbumRepository) GetAll(ctx context.Context, offset, limit int, sor
 	var albums []AlbumStorage
 	var total int64
 
-	if err := r.db.WithContext(ctx).Model(&AlbumStorage{}).Count(&total).Error; err != nil {
+	if err := r.db.WithContext(ctx).Preload("Artist").Model(&AlbumStorage{}).Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("count albums: %w", err)
 	}
 
-	if err := r.db.WithContext(ctx).Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
+	if err := r.db.WithContext(ctx).Preload("Artist").Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
 		return nil, 0, fmt.Errorf("find albums: %w", err)
 	}
 
@@ -40,7 +40,7 @@ func (r *GormAlbumRepository) GetAll(ctx context.Context, offset, limit int, sor
 
 func (r *GormAlbumRepository) GetByID(ctx context.Context, id string) (*AlbumStorage, error) {
 	var album AlbumStorage
-	err := r.db.WithContext(ctx).Where("id = ?", id).First(&album).Error
+	err := r.db.WithContext(ctx).Preload("Artist").Where("id = ?", id).First(&album).Error
 	return &album, err
 }
 

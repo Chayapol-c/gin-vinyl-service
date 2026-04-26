@@ -8,7 +8,9 @@ import (
 )
 
 func RegisterRoutes(router *gin.Engine, db *gorm.DB, authHandler *auth.Handler) {
-	handler := NewHandler(NewAlbumRepo(db))
+	repo := NewAlbumRepo(db)
+	service := NewService(repo)
+	handler := NewHandler(service)
 	albums := router.Group("/albums")
 	albums.Use(authHandler.Authenticate())
 	{

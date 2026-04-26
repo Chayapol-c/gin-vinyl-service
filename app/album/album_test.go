@@ -56,7 +56,8 @@ func setupTestEngine() (*httptest.ResponseRecorder, *gin.Engine) {
 
 func doAlbumRequest(method, path string, body io.Reader, repo AlbumRepository) *httptest.ResponseRecorder {
 	w, engine := setupTestEngine()
-	handler := NewHandler(repo)
+	service := NewService(repo)
+	handler := NewHandler(service)
 	albums := engine.Group("/albums")
 	{
 		albums.GET("", handler.GetAlbums)

@@ -22,8 +22,8 @@ type MockAlbumRepo struct {
 	mock.Mock
 }
 
-func (m *MockAlbumRepo) GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error) {
-	args := m.Called(ctx, offset, limit, sortBy, order)
+func (m *MockAlbumRepo) GetAll(ctx context.Context, offset, limit int, sortBy, order, title string, minPrice, maxPrice float64) ([]AlbumStorage, int64, error) {
+	args := m.Called(ctx, offset, limit, sortBy, order, title, minPrice, maxPrice)
 	return args.Get(0).([]AlbumStorage), args.Get(1).(int64), args.Error(2)
 }
 
@@ -68,6 +68,21 @@ func doAlbumRequest(method, path string, body io.Reader, repo AlbumRepository) *
 	}
 	engine.ServeHTTP(w, httptest.NewRequest(method, path, body))
 	return w
+}
+
+func TestGetAlbums(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("filter by price", func(t *testing.T) {
+		mockRepo := new(MockAlbumRepo)
+		mockRepo.On("GetAll", mock.Anything, 0, 20, "title", "desc", "", 10.0, 50.0).Return([]AlbumStorage{}, int64(0), nil)
+
+		w := doAlbumRequest(http.MethodGet, "/albums?min_price=10&max_price=50", nil, mockRepo)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		mockRepo.AssertExpectations(t)
+	})
+
 }
 
 func TestGetAlbumById(t *testing.T) {

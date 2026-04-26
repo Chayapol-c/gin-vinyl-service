@@ -35,6 +35,11 @@ func (handler *Handler) GetAlbums(c *gin.Context) {
 
 	sortBy := c.DefaultQuery("sort", "title")
 	allowedSort := map[string]bool{"title": true, "artist_id": true, "price": true}
+
+	minPrice, _ := strconv.ParseFloat(c.DefaultQuery("min_price", "0"), 64)
+	maxPrice, _ := strconv.ParseFloat(c.DefaultQuery("max_price", "0"), 64)
+	title := c.Query("q")
+
 	if !allowedSort[sortBy] {
 		sortBy = "title"
 	}
@@ -46,7 +51,7 @@ func (handler *Handler) GetAlbums(c *gin.Context) {
 
 	albums := []AlbumStorage{}
 
-	albums, total, err := handler.service.FindAll(c.Request.Context(), offset, limit, sortBy, order)
+	albums, total, err := handler.service.FindAll(c.Request.Context(), offset, limit, sortBy, order, title, minPrice, maxPrice)
 
 	if err != nil {
 		c.Error(apperr.NewAppError(http.StatusInternalServerError, "ERROR", "failed to fetch albums", err))

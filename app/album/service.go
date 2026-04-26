@@ -6,7 +6,7 @@ import (
 )
 
 type AlbumService interface {
-	FindAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error)
+	FindAll(ctx context.Context, offset, limit int, sortBy, order, title string, minPrice, maxPrice float64) ([]AlbumStorage, int64, error)
 	FindByID(ctx context.Context, id string) (*AlbumStorage, error)
 	Create(ctx context.Context, album *AlbumStorage) error
 	Update(ctx context.Context, id string, album *AlbumStorage) error
@@ -30,8 +30,8 @@ func (s *service) Delete(ctx context.Context, id string) error {
 }
 
 // FindAll implements [AlbumService].
-func (s *service) FindAll(ctx context.Context, offset int, limit int, sortBy string, order string) ([]AlbumStorage, int64, error) {
-	return s.repo.GetAll(ctx, offset, limit, sortBy, order)
+func (s *service) FindAll(ctx context.Context, offset int, limit int, sortBy string, order, title string, minPrice, maxPrice float64) ([]AlbumStorage, int64, error) {
+	return s.repo.GetAll(ctx, offset, limit, sortBy, order, title, minPrice, maxPrice)
 }
 
 // FindByID implements [AlbumService].

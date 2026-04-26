@@ -12,7 +12,7 @@ type GormAlbumRepository struct {
 }
 
 type AlbumRepository interface {
-	GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error)
+	GetAll(ctx context.Context, offset, limit int, sortBy, order, title string, minPrice, maxPrice float64) ([]AlbumStorage, int64, error)
 	GetByID(ctx context.Context, id string) (*AlbumStorage, error)
 	Create(ctx context.Context, album *AlbumStorage) error
 	UpdateByID(ctx context.Context, id string, album *AlbumStorage) error
@@ -23,16 +23,30 @@ func NewAlbumRepo(db *gorm.DB) *GormAlbumRepository {
 	return &GormAlbumRepository{db}
 }
 
-func (r *GormAlbumRepository) GetAll(ctx context.Context, offset, limit int, sortBy, order string) ([]AlbumStorage, int64, error) {
+func (r *GormAlbumRepository) GetAll(ctx context.Context, offset, limit int, sortBy, order, title string, minPrice, maxPrice float64) ([]AlbumStorage, int64, error) {
 	var albums []AlbumStorage
 	var total int64
 
-	if err := r.db.WithContext(ctx).Preload("Artist").Model(&AlbumStorage{}).Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("count albums: %w", err)
+	query := r.db.WithContext(ctx).Model(&AlbumStorage{})
+
+	if title != "" {
+		query = query.Where("title LIKE ?", "%"+title+"%")
 	}
 
-	if err := r.db.WithContext(ctx).Preload("Artist").Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
-		return nil, 0, fmt.Errorf("find albums: %w", err)
+	if minPrice > 0 {
+		query = query.Where("price >= ?", minPrice)
+	}
+
+	if maxPrice > 0 {
+		query = query.Where("price <= ?", maxPrice)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := query.Preload("Artist").Order(sortBy + " " + order).Offset(offset).Limit(limit).Find(&albums).Error; err != nil {
+		return nil, 0, err
 	}
 
 	return albums, total, nil
